@@ -53,6 +53,8 @@ class IngestEngine(
     /** Told about every stored file: (bytes, System.nanoTime() when written to disk). BackupTracker uses it for free-space accounting. */
     var onStored: (Long, Long) -> Unit = { _, _ -> },
     var onWarning: (String) -> Unit = {},
+    /** Tags of devices already sent from (so re-sent files don't get a second prefix). */
+    var knownTags: () -> Set<String> = { emptySet() },
 ) {
     /** Guards dedupe + ledger + rename (commit stage). */
     private val lock = Any()
@@ -177,7 +179,7 @@ class IngestEngine(
                     )
                     return IngestResult.Duplicate(dup)
                 }
-                val target = Naming.uniqueFile(p.dir, Naming.targetName(profile.owner, profile.label, originalName))
+                val target = Naming.uniqueFile(p.dir, Naming.targetName(profile.owner, profile.label, originalName, knownTags()))
                 if (!tmp.renameTo(target)) throw IOException("rename failed for $target")
                 if (p.dateTakenMs > 0) target.setLastModified(p.dateTakenMs)
                 val item = try {

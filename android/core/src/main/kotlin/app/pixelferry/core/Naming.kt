@@ -30,10 +30,15 @@ object Naming {
         return n.ifEmpty { "file" }.take(150)
     }
 
-    fun targetName(owner: String, device: String, originalName: String): String {
+    /**
+     * @param knownTags tags of every device already sent from (e.g. "Me_Pad3"): a file that already carries
+     *        one (moved to a computer and sent again) keeps its name instead of becoming Me_PC_Me_Pad3_….
+     */
+    fun targetName(owner: String, device: String, originalName: String, knownTags: Set<String> = emptySet()): String {
         val safe = sanitizeFileName(MediaTypes.pixelSafeName(originalName.substringAfterLast('/')))
         val prefix = tag(owner, device) + "_"
-        return if (safe.startsWith(prefix)) safe else prefix + safe
+        if (safe.startsWith(prefix) || knownTags.any { safe.startsWith(it + "_") }) return safe
+        return prefix + safe
     }
 
     /** Never overwrite: IMG.jpg, IMG~2.jpg, IMG~3.jpg ... */

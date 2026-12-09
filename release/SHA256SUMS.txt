@@ -1,2 +1,2 @@
-9f89bfe8f4ac4ed41455b42c232f9341b494bdc7f1aa3c0d9bf7144117150d08  PixelFerry.apk
+9620377d0ae1bf959afc7ce075c50d37f353cda6445efa57c14f5004a1f91fbe  PixelFerry.apk
 7f90d0883ad3d1883b83b5f28b15bb01d658684ae0e73c9eec1daed2f3f3536a  pixelferry_send.py

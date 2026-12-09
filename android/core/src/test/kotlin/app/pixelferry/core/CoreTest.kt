@@ -18,6 +18,12 @@ class CoreTest {
         assertEquals("a_b_c.jpg", Naming.sanitizeFileName("a/b:c.jpg"))
     }
 
+    @Test fun no_double_prefix_when_a_sent_file_is_sent_again_from_elsewhere() {
+        assertEquals("Me_Pad3_IMG_1234.jpg", Naming.targetName("Me", "PC", "Me_Pad3_IMG_1234.jpg", setOf("Me_Pad3", "Me_PC")))
+        assertEquals("Me_PC_IMG_1234.jpg", Naming.targetName("Me", "PC", "IMG_1234.jpg", setOf("Me_Pad3")))
+        assertEquals("Me_PC_Me_Pad3_IMG.jpg", Naming.targetName("Me", "PC", "Me_Pad3_IMG.jpg"), "unknown tag: treated as a normal name")
+    }
+
     @Test fun unique_never_overwrites() {
         val d = tempDir()
         File(d, "x.jpg").writeText("1")

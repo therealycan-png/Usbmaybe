@@ -95,6 +95,7 @@ class SendActivity : Activity() {
             body.addView(btn("Delete what Google already has", color = C.DANGER) { deleteBackedUp() }.apply {
                 (layoutParams as LinearLayout.LayoutParams).setMargins(dp(16), dp(6), dp(16), dp(6)) })
         }
+        if (px != null) body.addView(link("Type the Pixel's address instead (hotspot, travel Wi-Fi)") { render(emptyList()) })
         body.addView(link("Search again") { search() })
     }
 
@@ -121,8 +122,36 @@ class SendActivity : Activity() {
 
     private fun hasMediaPermission() = checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
 
+    /**
+     * ColorOS (OnePlus/OPPO) and other phones pause apps in the background. Ask once to be exempt, and show
+     * the maker's extra switch, so a long send keeps going with the screen off.
+     */
+    private fun backgroundOk(): Boolean {
+        val pm = getSystemService(android.os.PowerManager::class.java)
+        if (pm.isIgnoringBatteryOptimizations(packageName)) {
+            val prefs = getSharedPreferences("pf_send", 0)
+            if (!prefs.getBoolean("oemTipShown", false) && Build.MANUFACTURER.lowercase() in setOf("oneplus", "oppo", "realme", "xiaomi", "vivo", "samsung", "huawei", "honor")) {
+                prefs.edit().putBoolean("oemTipShown", true).apply()
+                AlertDialog.Builder(this).setTitle("One more switch on ${Build.MANUFACTURER}")
+                    .setMessage("So long sends don't stop when the screen turns off:\n\n1. App info › Battery usage › allow background activity (may be called \"Allow background running\").\n2. In Recent apps, lock PixelFerry (swipe down on it or tap its lock).\n\nThen tap Send again.")
+                    .setPositiveButton("Open App info") { _, _ ->
+                        try { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) } catch (_: Exception) {} }
+                    .setNegativeButton("Done already", null).show()
+                return false
+            }
+            return true
+        }
+        try {
+            @Suppress("BatteryLife")
+            startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+        } catch (_: Exception) { return true }
+        toast("Allow it, then tap Send again.")
+        return false
+    }
+
     private fun send() {
         val px = pixel ?: return
+        if (!backgroundOk()) return
         if (!hasMediaPermission()) { requestPermissions(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE), 1); return }
         val o = owner.text.toString().trim(); val d = device.text.toString().trim()
         if (o.isEmpty()) { owner.error = "Whose photos are these? e.g. Sh"; return }

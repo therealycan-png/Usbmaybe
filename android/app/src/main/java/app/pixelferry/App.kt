@@ -49,7 +49,8 @@ class App : Application() {
 object Hub {
     val ledger by lazy { SqliteLedger(App.instance) }
     val storage by lazy { AndroidStorage(App.instance) }
-    val engine by lazy { IngestEngine(storage, ledger).also { e -> e.onStored = { bytes, at -> tracker.noteStored(bytes, at) }; e.onWarning = { run.errors += it } } }
+    val engine by lazy { IngestEngine(storage, ledger).also { e -> e.onStored = { bytes, at -> tracker.noteStored(bytes, at) }; e.onWarning = { run.errors += it }
+        e.knownTags = { ledger.devices().map { d -> app.pixelferry.core.Naming.tag(d.owner, d.label) }.toSet() } } }
     val tracker by lazy {
         val prefs = App.instance.getSharedPreferences("pf", 0)
         BackupTracker(ledger,
