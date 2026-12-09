@@ -75,7 +75,8 @@ class MainActivity : Activity() {
             addAction(UsbManager.ACTION_USB_DEVICE_DETACHED) })
         if (savedInstanceState == null) {
             handleIntent(intent)
-            if (!getSharedPreferences("pf", 0).getBoolean("setupDone", false) && SetupActivity.remaining(this) > 0)
+            // the setup wizard is for the receiving Pixel; a phone/tablet that only sends doesn't need it
+            if (isPixel && !getSharedPreferences("pf", 0).getBoolean("setupDone", false) && SetupActivity.remaining(this) > 0)
                 startActivity(Intent(this, SetupActivity::class.java))
         }
     }
@@ -114,7 +115,7 @@ class MainActivity : Activity() {
     private fun renderSetup() {
         setupBox.removeAllViews()
         val left = SetupActivity.remaining(this)
-        if (left == 0 || Hub.run.active) return
+        if (left == 0 || Hub.run.active || !isPixel) return
         setupBox.addView(tile("🧭", C.TINT_AMBER, "Finish setup", "$left quick step${if (left > 1) "s" else ""} left, about a minute", highlight = true) {
             startActivity(Intent(this, SetupActivity::class.java))
         })
@@ -379,7 +380,12 @@ class MainActivity : Activity() {
     // ---------------- sources ----------------
     private fun renderSources() {
         sourcesBox.removeAllViews()
-        sourcesBox.addView(section("Send photos from"))
+        sourcesBox.addView(section(if (isPixel) "Send photos from" else "This device"))
+        if (!isPixel) {
+            sourcesBox.addView(tile("📤", C.TINT_GREEN, "Send to your Pixel over Wi-Fi", "From this ${android.os.Build.MODEL}: no cable, the Pixel stays on its charger", highlight = true) {
+                startActivity(Intent(this, SendActivity::class.java)) })
+            sourcesBox.addView(section("Or receive here from"))
+        }
         for (d in usb.deviceList.values) {
             val name = listOfNotNull(d.manufacturerName, d.productName).joinToString(" ").ifBlank { "USB device" }
             val apple = d.vendorId == 1452
@@ -388,7 +394,7 @@ class MainActivity : Activity() {
         if (usb.deviceList.isEmpty()) {
             sourcesBox.addView(tile("🔌", C.TINT_BLUE, "A phone, tablet or camera", "Plug it into the Pixel with a cable") { cableHelp() })
         }
-        sourcesBox.addView(tile("💻", C.TINT_VIOLET, "A computer", "Windows or Linux, over Wi-Fi") {
+        sourcesBox.addView(tile("💻", C.TINT_VIOLET, "A computer or another phone", "Over Wi-Fi: Windows, Linux, or a phone/tablet with PixelFerry") {
             if (TransferService.receiver == null) TransferService.send(this, TransferService.ACTION_RECV_ON)
             ui.postDelayed({ renderComputer() }, 1500)
         })
@@ -548,8 +554,8 @@ class MainActivity : Activity() {
         if (TransferService.receiver == null || code == null) return
         val ip = wifiIp()
         val c = card(C.TINT_VIOLET)
-        c.add(chip("●  Ready for your computer", C.PRIMARY2, C.CARD), h("Send from your computer"),
-            p("First time: get the sender onto your computer. It already contains this Pixel's code, so there's nothing to type."),
+        c.add(chip("●  Ready for your computer", C.PRIMARY2, C.CARD), h("Send from a computer or phone"),
+            p("Phone or tablet: open PixelFerry on it › Send to your Pixel over Wi-Fi. The first time it asks for the code below.\n\nComputer: get the sender onto it. It already contains this Pixel's code, so there's nothing to type."),
             btn("Send to my computer", primary = true, color = C.PRIMARY2) { app.pixelferry.ShareProvider.shareSender(this, code) },
             text("Use Nearby Share, Google Drive or a USB cable. Some email apps block it. Only send it to your own computer.\nIf Windows says \"Windows protected your PC\": click More info › Run anyway.", 13.5f, C.INK2).apply { setPadding(0, dp(6), 0, dp(10)) },
             p("Then on the computer: extract it and double-click  PixelFerry Send, then choose the photo folder. It finds this Pixel by itself."),
@@ -741,6 +747,8 @@ class MainActivity : Activity() {
             }
         }
     }
+
+    private val isPixel = android.os.Build.MODEL?.contains("Pixel", ignoreCase = true) == true
 
     companion object {
         const val ACTION_USB_PERMISSION = "app.pixelferry.USB_PERMISSION"

@@ -57,6 +57,17 @@ class AndroidStorage(private val ctx: Context) : PixelStorage {
     }
 
     override fun publish(file: File, mime: String, dateTakenMs: Long) {
-        MediaScannerConnection.scanFile(ctx, arrayOf(file.absolutePath), arrayOf(mime), null)
+        if (dateTakenMs > 0 && file.lastModified() / 1000 != dateTakenMs / 1000)
+            Diagnostics.log(ctx, "DATE", "couldn't set file date on ${file.name}")
+        MediaScannerConnection.scanFile(ctx, arrayOf(file.absolutePath), arrayOf(mime)) { _, uri ->
+            // Screenshots/WhatsApp images have no EXIF date: give Android's photo index the original date,
+            // so Google Photos sorts them on the day they were taken, not the day they were copied.
+            if (uri == null || dateTakenMs <= 0) return@scanFile
+            try {
+                val cr = ctx.contentResolver
+                val has = cr.query(uri, arrayOf("datetaken"), null, null, null)?.use { c -> c.moveToFirst() && !c.isNull(0) && c.getLong(0) > 0 } ?: false
+                if (!has) cr.update(uri, android.content.ContentValues().apply { put("datetaken", dateTakenMs) }, null, null)
+            } catch (e: Exception) { Diagnostics.log(ctx, "DATE", "couldn't set date taken on ${file.name}: ${e.message}") }
+        }
     }
 }

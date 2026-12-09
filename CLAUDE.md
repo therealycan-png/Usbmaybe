@@ -1,6 +1,6 @@
 # PixelFerry: instructions for Claude
 
-PixelFerry is an Android 10 app for an original Pixel XL that copies photos/videos (USB from phones/tablets/cameras, Wi-Fi from a computer) into `DCIM/PixelFerry/<Owner_Device>/` so Google Photos backs them up. Code: `android/core` (pure Kotlin, JVM-tested), `android/app` (Android), `desktop/` (Python sender). The user's working branch is `claude/multi-device-photo-transfer-xdaim4`.
+PixelFerry is an Android 10 app for an original Pixel XL that copies photos/videos (USB from phones/tablets/cameras; Wi-Fi from a computer via `desktop/`, or from another Android phone/tablet running PixelFerry's **Send to your Pixel** mode: `core/WifiSender.kt`, `app/send/`, `ui/SendActivity.kt`) into `DCIM/PixelFerry/<Owner_Device>/` so Google Photos backs them up. Code: `android/core` (pure Kotlin, JVM-tested), `android/app` (Android), `desktop/` (Python sender). The user's working branch is `claude/multi-device-photo-transfer-xdaim4`.
 
 ## If the Pixel is connected to this computer: diagnose and fix
 
@@ -14,6 +14,7 @@ The user's standing request: "I only have to connect the Pixel to a computer wit
    - `diagnostics.log`: timestamped events: `RUN start/end/result`, `FAILED` (per-reason counts + examples), `MTP` (read mode the device answered), `ERROR`/`CRASH` (stack traces), `RETRY`.
    - `failed-<device>.tsv`: files not sent yet: itemKey, name, size, reason (`REFUSED`, `UNPLUGGED`, `NO_ROOM`, `TOO_BIG_FOR_GOOGLE`, `CHECK_FAILED`, `INCOMPLETE_BIG`, `PIXEL_STORAGE`, `OTHER`), detail, time.
    - `status.txt`: app version, phone, free space, ledger counts by state, devices, recent problems.
+   If the problem is on the *sending* phone/tablet (Wi-Fi send mode), pull the same folder from that device: its log has `SEND` lines and `failed-send_*.tsv`.
    Also useful: `adb logcat -d -v time | grep -iE "pixelferry|AndroidRuntime|MtpDevice"`.
 3. Explain to the user in plain words what went wrong and why (they are not technical; keep it short).
 4. Fix the cause in the code, add a test that reproduces it, run

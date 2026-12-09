@@ -40,6 +40,15 @@ Move photos and videos from any phone, tablet, camera or computer onto an **orig
 
 **Unplugged by accident?** Plug back in, open the device, and tap **Resume last transfer**. Finished files are never copied twice.
 
+## 2b. Send from an Android phone or tablet over Wi-Fi (recommended for the OnePlus Pad 3 / OPPO)
+
+No cable, so the Pixel stays on its charger and nothing depends on USB modes.
+
+1. Install the same `PixelFerry.apk` on the phone/tablet that has the photos.
+2. On the **Pixel** (plugged into a charger): PixelFerry › **A computer or another phone**. It shows a code.
+3. On the **phone/tablet**: PixelFerry › **Send to your Pixel over Wi-Fi**. It finds the Pixel by itself. Type the code the first time only, then tap **Send everything new**.
+4. Later: **Delete what Google already has**. It only offers files the Pixel confirmed in Google Photos and that are still byte-identical, asks twice, and then Android asks once more.
+
 ## 3. Send from a Windows or Linux computer (Wi-Fi)
 
 1. On the Pixel, tap **A computer**, then **Send to my computer**. Send the zip to your computer with Nearby Share, Google Drive or a USB cable. Some email apps block it. It already contains this Pixel's code.

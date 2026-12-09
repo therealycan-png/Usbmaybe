@@ -577,7 +577,9 @@ def guided(folder=None):
         if found:
             print(f"Found a Pixel at {found[0][0]}.")
         else:
-            extra += ["--to", ask("Couldn't find it automatically. Pixel address (shown in PixelFerry)", st.get("to"))]
+            print("Couldn't find the Pixel automatically. Usual fixes: both on the same Wi-Fi; PixelFerry open on the Pixel\n"
+                  "(A computer or another phone); on Windows set this Wi-Fi to Private (Settings > Network & internet > Wi-Fi > your network).")
+            extra += ["--to", ask("Or type the Pixel address shown in PixelFerry", st.get("to"))]
         code = bundled_code()
         if code:
             print("Using the pairing code that came with this sender.")

@@ -60,6 +60,7 @@ class TransferService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_RUN, ACTION_DELETE -> runPendingOrInterruptFinish()
+            ACTION_SEND_WIFI -> pendingSend?.let { job -> pendingSend = null; launch { runSend(job) } }
             ACTION_STOP -> { cancel = true }
             ACTION_RECV_ON -> { starting = true; stopRequested = false; lastComputerActivity = System.currentTimeMillis(); Thread { startReceiver() }.start() }
             ACTION_RECV_OFF -> { stopRequested = true; stopReceiver() }
@@ -205,6 +206,54 @@ class TransferService : Service() {
         Notifs.alert(this, r.title, "$summary")
     }
 
+    // ---------------- this device sends to a Pixel over Wi-Fi ----------------
+
+    private fun runSend(job: app.pixelferry.send.SendJob) {
+        val r = Hub.run
+        r.errors.clear(); r.deviceLabel = "${job.owner}'s ${job.device}"; r.tag = ""
+        r.phase = Phase.COPYING; r.active = true; r.title = "Sending to your Pixel over Wi-Fi"; r.detail = "Checking what's already there…"
+        r.done = 0; r.bytesDone = 0; r.duplicates = 0; r.failed = 0; r.skipped = 0; r.bytesCopied = 0; r.startedAt = System.currentTimeMillis()
+        // keep Wi-Fi at full speed with the screen off
+        @Suppress("DEPRECATION")
+        val wl = (applicationContext.getSystemService(WIFI_SERVICE) as WifiManager)
+            .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "pixelferry:send").apply { setReferenceCounted(false); acquire() }
+        val key = "send:" + job.pixel.pin
+        Diagnostics.log(this, "SEND", "start to ${job.pixel.ip}:${job.pixel.port} files=${job.entries.size} bytes=${job.entries.sumOf { it.size }}")
+        val loop = app.pixelferry.core.WifiSendLoop(
+            connect = { app.pixelferry.send.Pairings.client(this, job.pixel) },
+            owner = job.owner, device = job.device, cancelled = { cancel },
+            open = { e -> contentResolver.openInputStream(android.net.Uri.parse(e.ref)) ?: throw java.io.IOException("Can't open ${e.name}") },
+            onUpdate = { p, msg ->
+                r.total = p.total; r.bytesTotal = p.bytesTotal; r.done = p.done; r.bytesDone = p.bytesDone
+                r.bytesCopied = p.copiedBytes; r.duplicates = p.duplicates; r.skipped = p.skipped; r.failed = p.failed
+                r.lastByteAt = System.currentTimeMillis()
+                if (msg.isNotEmpty()) r.detail = msg
+                updateNotif()
+            })
+        val end = try { loop.run(job.entries) } catch (e: app.pixelferry.core.NotAccepted) {
+            app.pixelferry.send.Pairings.forget(this, job.pixel.pin)
+            r.phase = Phase.ERROR; r.title = "The Pixel needs the code again"; r.detail = "Open Send to Pixel and type the code shown on the Pixel."; null
+        } catch (e: app.pixelferry.core.NotThePixel) {
+            r.phase = Phase.ERROR; r.title = "That wasn't your Pixel"; r.detail = "Security check failed. Open Send to Pixel again."; null
+        } finally {
+            if (wl.isHeld) wl.release()
+            Diagnostics.recordFailures(this, key, r.deviceLabel, loop.progress.failures.toList())
+            Diagnostics.log(this, "SEND", "end stored=${loop.progress.stored} skipped=${loop.progress.skipped} failed=${loop.progress.failed}")
+        }
+        val p = loop.progress
+        val summary = listOfNotNull("%,d sent".format(p.stored),
+            if (p.skipped > 0) "%,d were already there".format(p.skipped) else null,
+            if (p.duplicates > 0) "%,d exact copies skipped".format(p.duplicates) else null,
+            if (p.failed > 0) "%,d not sent (see why)".format(p.failed) else null).joinToString(" · ")
+        when (end) {
+            app.pixelferry.core.WifiSendLoop.End.FINISHED -> { r.phase = Phase.DONE; r.title = "All sent 🎉"; r.detail = "$summary\nOn the Pixel, Google Photos backs them up. Later, Send to Pixel › Delete what Google already has." }
+            app.pixelferry.core.WifiSendLoop.End.CANCELLED -> { r.phase = Phase.STOPPED; r.title = "Stopped"; r.detail = "$summary\nTap Send again any time: nothing is sent twice." }
+            app.pixelferry.core.WifiSendLoop.End.LOST_PIXEL -> { r.phase = Phase.ERROR; r.title = "Lost the Pixel on Wi-Fi"; r.detail = "$summary\nOn the Pixel, open PixelFerry › A computer or another phone, then tap Send again. Nothing is sent twice." }
+            null -> {}
+        }
+        Notifs.alert(this, r.title, r.detail)
+    }
+
     private fun batteryGuard() {
         while (!cancel) {
             val b = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return
@@ -336,6 +385,8 @@ class TransferService : Service() {
         const val ACTION_RECV_OFF = "recv_off"
 
         @Volatile var pendingJob: Job? = null
+        @Volatile var pendingSend: app.pixelferry.send.SendJob? = null
+        const val ACTION_SEND_WIFI = "send_wifi"
         @Volatile var pendingDelete: MediaSource? = null
         @Volatile var receiver: ReceiverServer? = null
         @Volatile var discovery: app.pixelferry.core.Discovery? = null
